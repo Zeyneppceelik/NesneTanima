@@ -1,116 +1,93 @@
-# [NesneTanıma]
+# YMH219-FaceRecognition: OpenCV ile Yüz Algılama ve Tanıma
 
-[![Dil](https://img.shields.io/badge/Dil-C%23-blue.svg)](https://docs.microsoft.com/en-us/dotnet/csharp/)
-[![Kütüphane](https://img.shields.io/badge/Kütüphane-OpenCV-green.svg)](https://opencv.org/)
-[![Platform](https://img.shields.io/badge/Platform-Windows-lightgrey.svg)]()
+## 1. Proje Adı ve Açıklaması
 
-OpenCV Projesi, C# dili ve OpenCV kütüphanesi kullanılarak Visual Studio'da geliştirilmiş bir [projenin kısa tanımı, örn: gerçek zamanlı yüz tanıma, nesne takibi, görüntü filtreleme] uygulamasıdır.
+**Yüz Algılama ve Tanıma**, C# Windows Forms ve OpenCV (OpenCvSharp) ile geliştirilmiş bir masaüstü uygulamasıdır.
 
-## 📜 Hakkında
+Görüntü **kameradan** veya **resim dosyasından** alınır ve içindeki yüzler dikdörtgenle işaretlenir. Kullanıcı kendi oluşturduğu küçük bir yerel örnek kümesiyle (en az 2 etiket) modeli eğitir. Bundan sonra uygulama her yüzün kime ait olduğunu tahmin eder ve **güven skoruyla** birlikte gösterir.
 
-Bu proje, [ 'gerçek zamanlı video akışında yüzleri tespit etmek ve tanımak amacıyla geliştirilmiştir']
-## ✨ Özellikler
+> **Kapsam ve gizlilik:** Proje yalnızca ders kapsamında, **kendi yüzüm** ile denenmiştir. Föyde izin verildiği gibi, kendi yüzümün iki farklı hâli iki ayrı etiket olarak kullanıldı: *gözlüklü* ve *gözlüksüz*. Eğitim örnekleri ve model dosyası yalnızca bilgisayarda (`bin` klasöründe) tutulur, GitHub'a yüklenmez. Uygulama izinsiz kimlik takibi veya gizli görüntü toplama amacıyla kullanılmamalıdır.
 
-*   Gerçek zamanlı kamera görüntüsü işleme
-*   Görüntüden/Videodan yüz tespiti
-*   [Özellik 1,Yüz Tanıma]
-*   [Özellik 2 ,Renkli Nesne Tanıma ]
-*   [Özellik 3 ,Kenar Tespiti]
+## 2. Kullanılan Teknolojiler ve NuGet Paketleri
 
+- **Dil / Platform:** C#, .NET Framework 4.7.2, Windows Forms, x64
+- **NuGet paketleri:**
+  - **OpenCvSharp4 4.11:** OpenCV'nin C# sarmalayıcısı (`VideoCapture`, `CascadeClassifier`, `LBPHFaceRecognizer`)
+  - **OpenCvSharp4.runtime.win:** Windows için yerel OpenCV kütüphaneleri
+  - **OpenCvSharp4.Extensions:** OpenCV `Mat` → `Bitmap` dönüşümü (PictureBox'ta göstermek için)
+- **Yüz algılama modeli:** `haarcascade_frontalface_default.xml` (OpenCV'nin hazır Haar Cascade modeli, `Models` klasöründe)
+- **Yüz tanıma algoritması:** LBPH (Local Binary Patterns Histograms)
 
-## 📸 Ekran Görüntüleri
+## 3. Kurulum ve Çalıştırma Adımları
 
-Uygulamanızın nasıl göründüğünü göstermek için buraya ekran görüntüleri veya GIF'ler ekleyin.
+**Gereksinimler:** Windows 10/11 (64 bit), Visual Studio 2022 (".NET masaüstü geliştirme" iş yükü), kamera (isteğe bağlı, resim dosyasıyla da çalışır).
 
-<img width="2295" height="1248" alt="Ekran görüntüsü 2025-10-31 224422" src="https://github.com/user-attachments/assets/9434865d-e6c3-4210-9363-4649a6593199" />
+1. Depoyu klonlayın:
+   ```
+   git clone https://github.com/Zeyneppceelik/YMH219-FaceRecognition.git
+   ```
+2. `FaceRecognition.sln` dosyasını Visual Studio ile açın. NuGet paketleri otomatik yüklenir.
+3. **F5** ile çalıştırın. Yüz algılama modeli derleme sırasında otomatik olarak çıktı klasörüne kopyalanır.
+4. Kamera açılmazsa **Ayarlar → Gizlilik ve güvenlik → Kamera** bölümünden masaüstü uygulamalarına izin verin.
 
+**Kullanım:**
+1. **Kamera Başlat**'a basın veya **Görüntü Seç** ile bir resim açın.
+2. "Kişi adı (etiket)" kutusuna bir ad yazın (ör. `zeynep gözlüklü`) ve **Görüntüdeki Yüzü Örnek Olarak Ekle** butonuna birkaç kez basın. Başınızı hafifçe çevirerek farklı açılardan örnek eklemek tanımayı iyileştirir.
+3. İkinci etiket için de örnek ekleyin (ör. `zeynep gözlüksüz`).
+4. **Modeli Eğit**'e basın. Artık her yüzün üstünde tahmin edilen kişi ve güven skoru görünür.
 
-<img width="1179" height="944" alt="Ekran görüntüsü 2025-10-31 222909" src="https://github.com/user-attachments/assets/2a85ee5d-d728-4904-9a56-0ece18d51935" />
+## 4. Temel Özellikler
 
+- Kameradan canlı görüntü alma (**Kamera Başlat / Durdur**)
+- Resim dosyası açma (**Görüntü Seç**: jpg, png, bmp)
+- Haar Cascade ile yüz algılama ve **yüzleri dikdörtgenle işaretleme**
+- Aynı karede **birden fazla yüzü** işaretleme
+- **Örnek ekleme ve eğitim ekranı:** etiket yazma, örnek ekleme, etiket listesi (örnek sayısıyla), etiket silme
+- **LBPH ile yüz tanıma:** tahmin edilen etiket ve **güven skoru** hem görüntünün üstünde hem sağ panelde gösterilir
+  - Güven skoru = `100 − LBPH mesafesi` (mesafe 0'a yaklaştıkça yüz örneklere daha çok benzer)
+  - Mesafe 80'in üzerindeyse yüz **"Bilinmiyor"** sayılır ve kırmızı dikdörtgenle gösterilir
+- Eğitilen model dosyaya kaydedilir ve program her açıldığında otomatik yüklenir
+- **Algılanan yüzleri kaydetme:** ekrandaki tüm yüzler `KaydedilenYuzler` klasörüne ayrı resimler olarak kaydedilir
+- Renkli durum şeridi: gri (hazır), yeşil (kamera açık), mavi (resim gösteriliyor), kırmızı (hata)
 
-## 🛠 Kullanılan Teknolojiler
+**Hata Yönetimi**
+- Kamera bulunamazsa veya başka bir uygulama kullanıyorsa açıklayıcı bir mesaj gösterilir.
+- Yüz algılama modeli (`haarcascade_frontalface_default.xml`) bulunamazsa veya bozuksa kullanıcı uyarılır ve kamera/resim butonları kapatılır.
+- Tanıma modeli dosyası yoksa durum bilgisinde bildirilir, bozuksa uyarı verilir.
+- 2'den az etiketle eğitim yapılmak istenirse uyarı verilir.
+- Boş veya geçersiz karakterli etiket, yüz bulunmayan görüntü ve açılamayan resim dosyası için de uyarı verilir.
 
-*   *C#* - (.NET Framework / .NET Core [kullandığınız sürümü belirtin])
-*   *Visual Studio 2022* - [veya kullandığınız sürüm]
-*   *OpenCvSharp* - [veya Emgu CV gibi kullandığınız OpenCV wrapper kütüphanesi]
-*   *[Kullandığınız diğer kütüphaneler, örn: WinForms, WPF, etc.]*
+**Kod Yapısı**
 
-## 🚀 Kurulum
+| Dosya | Görevi |
+|-------|--------|
+| `CameraService.cs` | Kamerayı açar/kapatır, kare okur. Kamera yoksa hata fırlatır. |
+| `FaceDetector.cs` | Haar Cascade modelini yükler, yüzleri bulur, yüzü 100×100 gri olarak keser. |
+| `SampleStore.cs` | Eğitim örneklerini her etiket için ayrı klasörde saklar (`Ornekler/<etiket>/*.png`). |
+| `FaceRecognizerService.cs` | LBPH modelini eğitir, kaydeder/yükler ve tahmin yapar. |
+| `RecognitionResult.cs` | Bir tahminin sonucu: etiket, mesafe, güven yüzdesi. |
+| `MainForm.cs` | Arayüz: butonlar, PictureBox, sonuç paneli; çizim ve hata mesajları. |
 
-Projeyi yerel makinenizde çalıştırmak için aşağıdaki adımları izleyin.
+## 5. Ekran Görüntüleri
 
-### Gereksinimler
+**Gözlüksüz yüz tanınıyor (etiket ve güven skoru):**
 
-*   [Visual Studio 2019](https://visualstudio.microsoft.com/) veya daha yeni bir sürüm
-*   [.NET Framework 4.7.2](https://dotnet.microsoft.com/download) veya [.NET 6](https://dotnet.microsoft.com/download) (projenize uygun olanı seçin)
+![Gözlüksüz tanıma](screenshots/tanima-gozluksuz.png)
 
-### Adımlar
+**Gözlüklü yüz tanınıyor:**
 
-1.  *Repository'yi klonlayın:*
-    sh
-    git clone https://github.com/Zeyneppceelik/NesneTanima.git
-    
-2.  *Projeyi Visual Studio'da açın:*
-    Klonladığınız klasördeki .sln uzantılı dosyayı Visual Studio ile açın.
+![Gözlüklü tanıma](screenshots/tanima-gozluklu.png)
 
-3.  *NuGet Paketlerini Yükleyin:*
-    Solution Explorer'da projeye sağ tıklayıp "Manage NuGet Packages" seçeneğini seçin. Gerekli paketlerin (özellikle OpenCvSharp) geri yüklenmesini (Restore) sağlayın. Eğer otomatik olarak yüklenmezse, aşağıdaki paketleri kurun:
-   
-    
-  
+## 6. Bilinen Sınırlamalar
 
-4.  **Projeyi Derleyin (Build):**
-    Visual Studio menüsünden `Build > Build Solution` seçeneğini seçin.
+- LBPH basit bir algoritmadır. Işık, açı ve uzaklık değiştiğinde güven skoru düşer. Az örnekle (5-10) skorlar %30-60 civarındadır, örnek sayısı arttıkça tanıma iyileşir.
+- Haar Cascade yalnızca **önden bakan** yüzleri iyi algılar. Yandan bakan veya eğik yüzleri kaçırabilir.
+- "Bilinmiyor" eşiği (mesafe 80) sabittir ve kendi denemelerime göre seçilmiştir. Farklı ortamlarda ayar gerekebilir.
+- Tanıma, kamera akışında her karede yapıldığı için yavaş bilgisayarlarda görüntü biraz takılabilir.
+- Uygulama yalnızca Windows'ta ve 64 bit olarak çalışır.
 
-5.  **Uygulamayı Çalıştırın:**
-    `Start` butonuna basarak veya `F5` tuşuyla uygulamayı başlatın.
+## 7. Geliştirici
 
-## 📖 Kullanım
-
-Kamerayı başlatıp yüzleri ve nesneleri tespit edebilirsiniz.
-
-### Kod Örneği
-
-Projedeki temel bir görüntü işleme fonksiyonunun basit bir örneği:
-
- private void InitializeOpenCV()
- {
-     try
-     {
-         string exePath = Application.StartupPath;
-         string face1 = System.IO.Path.Combine(exePath, "haarcascade_frontalface_default.xml");
-         string eye1 = System.IO.Path.Combine(exePath, "haarcascade_eye.xml");
-
-         faceCascade = new CascadeClassifier(face1);
-         eyeCascade = new CascadeClassifier(eye1);
-
-         frame = new Mat();
-
-         if (faceCascade.Empty())
-         {
-             MessageBox.Show($"UYARI: haarcascade_frontalface_default.xml dosyası bulunamadı!\nAranılan konum: {face1}\n\nLütfen dosyayı buraya kopyalayın.");
-         }
-     }
-     catch (Exception ex)
-     {
-         MessageBox.Show($"OpenCV başlatma hatası: {ex.Message}");
-     }
- }
-
-
-
-## 🤝 Katkıda Bulunma
-
-
-Katkılarınız projeyi daha iyi bir hale getirecektir! Katkıda bulunmak isterseniz, lütfen aşağıdaki adımları izleyin:
-
-1.  Projeyi Fork'layın.
-2.  Yeni bir Feature Branch oluşturun (git checkout -b feature/AmazingFeature).
-3.  Değişikliklerinizi Commit'leyin (git commit -m 'Add some AmazingFeature').
-
-PROJE SAHİBİ:
-Ad Soyad : Zeynep ÇELİK
-
-GitHub: https://github.com/Zeyneppceelik
-
-Proje Linki:https://github.com/Zeyneppceelik/NesneTanima
+- **Ad Soyad:** Zeynep Çelik
+- **Öğrenci No:** 240541057
+- **Ders:** YMH219 Nesne Tabanlı Programlama
