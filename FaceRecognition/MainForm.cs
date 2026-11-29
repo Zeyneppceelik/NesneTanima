@@ -22,7 +22,11 @@ namespace FaceRecognition
 
         // Ekranda gösterilen son görüntünün gri hali ve içindeki yüzler
         private Mat _sonGri;
+        private Mat _sonRenkli;
         private Rect[] _sonYuzler = new Rect[0];
+
+        private static readonly string KayitKlasoru =
+            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "KaydedilenYuzler");
 
         public MainForm()
         {
@@ -37,6 +41,7 @@ namespace FaceRecognition
             lstEtiketler.SelectedIndexChanged += LstEtiketler_SelectedIndexChanged;
             txtEtiket.TextChanged += (s, e) => ButonlariGuncelle();
             btnEgit.Click += BtnEgit_Click;
+            btnYuzleriKaydet.Click += BtnYuzleriKaydet_Click;
             Load += MainForm_Load;
             FormClosing += MainForm_FormClosing;
         }
@@ -295,6 +300,8 @@ namespace FaceRecognition
         /// </summary>
         private void GoruntuyuIsle(Mat renkli)
         {
+            _sonRenkli?.Dispose();
+            _sonRenkli = renkli.Clone();   // "Yüzleri Kaydet" için çizimsiz kopya
             _sonGri?.Dispose();
             _sonGri = FaceDetector.GriyeCevir(renkli);
             _sonYuzler = _algilayici.YuzleriBul(_sonGri);
@@ -371,6 +378,39 @@ namespace FaceRecognition
             lblGuven.Text = $"%{sonuc.GuvenYuzde}  (mesafe {sonuc.Mesafe:F0})";
         }
 
+        // ---------------- Algılanan yüzleri kaydetme ----------------
+
+        /// <summary>Ekrandaki tüm yüzleri renkli olarak KaydedilenYuzler klasörüne ayrı dosyalar halinde kaydeder.</summary>
+        private void BtnYuzleriKaydet_Click(object sender, EventArgs e)
+        {
+            if (_sonRenkli == null || _sonYuzler.Length == 0) return;
+
+            try
+            {
+                Directory.CreateDirectory(KayitKlasoru);
+                string zaman = DateTime.Now.ToString("yyyyMMdd_HHmmss");
+
+                for (int i = 0; i < _sonYuzler.Length; i++)
+                {
+                    using (var yuz = new Mat(_sonRenkli, _sonYuzler[i]))
+                    {
+                        Cv2.ImEncode(".png", yuz, out byte[] veri);
+                        File.WriteAllBytes(Path.Combine(KayitKlasoru, $"{zaman}_yuz{i + 1}.png"), veri);
+                    }
+                }
+
+                var cevap = MessageBox.Show(
+                    $"{_sonYuzler.Length} yüz kaydedildi:\n{KayitKlasoru}\n\nKlasör açılsın mı?",
+                    "Yüzler Kaydedildi", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+                if (cevap == DialogResult.Yes)
+                    System.Diagnostics.Process.Start("explorer.exe", "\"" + KayitKlasoru + "\"");
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                MessageBox.Show("Yüzler kaydedilemedi:\n" + ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
         private void GoruntuGoster(Bitmap resim)
         {
             Image eski = picGoruntu.Image;
@@ -385,6 +425,7 @@ namespace FaceRecognition
             btnKameraDurdur.Enabled = kameraAcik;
             btnOrnekEkle.Enabled = _ornekler != null && _sonYuzler.Length > 0 && txtEtiket.Text.Trim().Length > 0;
             btnEtiketSil.Enabled = lstEtiketler.SelectedItem != null;
+            btnYuzleriKaydet.Enabled = _sonYuzler.Length > 0;
             btnEgit.Enabled = _tanima != null && lstEtiketler.Items.Count >= FaceRecognizerService.EnAzEtiket;
         }
 
@@ -401,6 +442,7 @@ namespace FaceRecognition
             _algilayici?.Dispose();
             _tanima?.Dispose();
             _sonGri?.Dispose();
+            _sonRenkli?.Dispose();
             picGoruntu.Image?.Dispose();
         }
     }

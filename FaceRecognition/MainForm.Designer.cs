@@ -181,15 +181,15 @@ namespace FaceRecognition
             //
             this.prgGuven.Location = new System.Drawing.Point(15, 120);
             this.prgGuven.Name = "prgGuven";
-            this.prgGuven.Size = new System.Drawing.Size(200, 22);
+            this.prgGuven.Size = new System.Drawing.Size(150, 22);
             this.prgGuven.TabIndex = 3;
             //
             // lblGuven
             //
             this.lblGuven.Font = new System.Drawing.Font("Segoe UI", 9.75F, System.Drawing.FontStyle.Bold);
-            this.lblGuven.Location = new System.Drawing.Point(222, 120);
+            this.lblGuven.Location = new System.Drawing.Point(170, 120);
             this.lblGuven.Name = "lblGuven";
-            this.lblGuven.Size = new System.Drawing.Size(95, 22);
+            this.lblGuven.Size = new System.Drawing.Size(150, 22);
             this.lblGuven.TabIndex = 4;
             this.lblGuven.Text = "-";
             this.lblGuven.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
