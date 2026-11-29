@@ -44,12 +44,16 @@ namespace FaceRecognition
         /// <summary>Gri görüntüdeki yüzlerin dikdörtgenlerini büyükten küçüğe sıralı döndürür.</summary>
         public Rect[] YuzleriBul(Mat gri)
         {
+            // Çok küçük "yüzler" genelde yanlış algılamadır (ağaç, desen vb.).
+            // En küçük yüz boyutu resmin kısa kenarının 1/10'u kadar olsun (en az 60 piksel).
+            int enKucuk = Math.Max(60, Math.Min(gri.Width, gri.Height) / 10);
+
             Rect[] yuzler = _cascade.DetectMultiScale(
                 gri,
                 scaleFactor: 1.1,
                 minNeighbors: 5,
                 flags: HaarDetectionTypes.ScaleImage,
-                minSize: new Size(60, 60));
+                minSize: new Size(enKucuk, enKucuk));
 
             return yuzler.OrderByDescending(r => r.Width * r.Height).ToArray();
         }

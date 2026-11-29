@@ -18,6 +18,7 @@ namespace FaceRecognition
         private readonly CameraService _kamera = new CameraService();
         private FaceDetector _algilayici;
         private SampleStore _ornekler;
+        private FaceRecognizerService _tanima;
 
         // Ekranda gösterilen son görüntünün gri hali ve içindeki yüzler
         private Mat _sonGri;
@@ -35,6 +36,7 @@ namespace FaceRecognition
             btnEtiketSil.Click += BtnEtiketSil_Click;
             lstEtiketler.SelectedIndexChanged += LstEtiketler_SelectedIndexChanged;
             txtEtiket.TextChanged += (s, e) => ButonlariGuncelle();
+            btnEgit.Click += BtnEgit_Click;
             Load += MainForm_Load;
             FormClosing += MainForm_FormClosing;
         }
@@ -44,7 +46,9 @@ namespace FaceRecognition
             try
             {
                 _ornekler = new SampleStore(OrnekKlasoru);
+                _tanima = new FaceRecognizerService(OrnekKlasoru);
                 EtiketListesiniYenile();
+                KayitliModeliYukle();
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
@@ -161,6 +165,7 @@ namespace FaceRecognition
                     string etiket = SampleStore.EtiketiDuzenle(txtEtiket.Text);
                     _ornekler.OrnekEkle(etiket, yuz);
                     EtiketListesiniYenile(etiket);
+                    ModelDurumuGoster("Yeni örnek eklendi. Tanımada kullanılması için modeli yeniden eğitin.", Color.DarkOrange);
                 }
             }
             catch (ArgumentException ex)
@@ -186,7 +191,10 @@ namespace FaceRecognition
             try
             {
                 _ornekler.EtiketSil(oge.Etiket);
+                _tanima.Sifirla();   // Silinen kişi eski modelde kalmasın
                 EtiketListesiniYenile();
+                SonucuGoster(null);
+                ModelDurumuGoster("Etiket silindi. Modeli yeniden eğitin.", Color.DarkOrange);
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
@@ -232,27 +240,141 @@ namespace FaceRecognition
             public override string ToString() => $"{Etiket}  ({Adet} örnek)";
         }
 
+        // ---------------- Model eğitimi ----------------
+
+        private void KayitliModeliYukle()
+        {
+            try
+            {
+                if (_tanima.Yukle())
+                    ModelDurumuGoster("Kayıtlı model yüklendi.\nEtiketler: " + string.Join(", ", _tanima.Etiketler), Color.SeaGreen);
+                else
+                    ModelDurumuGoster("Model dosyası bulunamadı.\nEn az 2 etiket için örnek ekleyip \"Modeli Eğit\"e basın.", Color.DimGray);
+            }
+            catch (InvalidDataException ex)
+            {
+                ModelDurumuGoster("Model dosyası bozuk, yeniden eğitin.", Color.Firebrick);
+                MessageBox.Show(ex.Message, "Model Dosyası", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        private void BtnEgit_Click(object sender, EventArgs e)
+        {
+            Cursor = Cursors.WaitCursor;
+            try
+            {
+                int adet = _tanima.Egit(_ornekler);
+                ModelDurumuGoster($"Model eğitildi: {adet} örnek, {_tanima.Etiketler.Count} etiket.\nEtiketler: " +
+                    string.Join(", ", _tanima.Etiketler), Color.SeaGreen);
+            }
+            catch (InvalidOperationException ex)
+            {
+                MessageBox.Show(ex.Message, "Eğitim Yapılamadı", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is OpenCVException)
+            {
+                MessageBox.Show("Model eğitilirken hata oluştu:\n" + ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                Cursor = Cursors.Default;
+            }
+        }
+
+        private void ModelDurumuGoster(string mesaj, Color renk)
+        {
+            lblModelDurumu.Text = mesaj;
+            lblModelDurumu.ForeColor = renk;
+        }
+
         // ---------------- Ortak görüntü işleme ----------------
 
-        /// <summary>Görüntüdeki yüzleri bulur, dikdörtgen çizer ve PictureBox'ta gösterir.</summary>
+        /// <summary>
+        /// Görüntüdeki yüzleri bulur; model eğitildiyse her yüzü tanır.
+        /// Yüzleri dikdörtgen ve etiketle işaretleyip PictureBox'ta gösterir.
+        /// </summary>
         private void GoruntuyuIsle(Mat renkli)
         {
             _sonGri?.Dispose();
             _sonGri = FaceDetector.GriyeCevir(renkli);
             _sonYuzler = _algilayici.YuzleriBul(_sonGri);
 
-            foreach (Rect yuz in _sonYuzler)
-                Cv2.Rectangle(renkli, yuz, new Scalar(0, 200, 0), 2);
+            var sonuclar = new RecognitionResult[_sonYuzler.Length];
+            if (_tanima != null && _tanima.EgitildiMi)
+            {
+                for (int i = 0; i < _sonYuzler.Length; i++)
+                    using (Mat yuz = FaceDetector.YuzuKes(_sonGri, _sonYuzler[i]))
+                        sonuclar[i] = _tanima.Tahmin(yuz);
+            }
+
+            Bitmap resim = BitmapConverter.ToBitmap(renkli);
+            YuzleriCiz(resim, sonuclar);
+            GoruntuGoster(resim);
 
             lblYuzSayisi.Text = "Algılanan yüz sayısı: " + _sonYuzler.Length;
-            GoruntuGoster(renkli);
+            SonucuGoster(sonuclar.Length > 0 ? sonuclar[0] : null);   // En büyük yüzün sonucu
             ButonlariGuncelle();
         }
 
-        private void GoruntuGoster(Mat renkli)
+        /// <summary>
+        /// Yüzlerin etrafına dikdörtgen, üstüne etiket ve güven skoru çizer.
+        /// (System.Drawing kullanıldı çünkü OpenCV'nin PutText'i Türkçe karakterleri yazamıyor.)
+        /// </summary>
+        private void YuzleriCiz(Bitmap resim, RecognitionResult[] sonuclar)
+        {
+            float olcek = Math.Max(1f, resim.Width / 640f);   // Büyük resimlerde çizgi ve yazı da büyüsün
+
+            using (Graphics g = Graphics.FromImage(resim))
+            using (var yazi = new Font("Segoe UI", 16f * olcek, FontStyle.Bold, GraphicsUnit.Pixel))
+            {
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+
+                for (int i = 0; i < _sonYuzler.Length; i++)
+                {
+                    Rect r = _sonYuzler[i];
+                    RecognitionResult sonuc = sonuclar[i];
+
+                    // Model yoksa veya yüz tanındıysa yeşil, bilinmeyen yüz kırmızı
+                    Color renk = sonuc == null || sonuc.TanindiMi ? Color.LimeGreen : Color.Red;
+
+                    using (var kalem = new Pen(renk, 3f * olcek))
+                        g.DrawRectangle(kalem, r.X, r.Y, r.Width, r.Height);
+
+                    if (sonuc == null) continue;
+
+                    string metin = sonuc.TanindiMi ? $"{sonuc.Etiket}  %{sonuc.GuvenYuzde}" : sonuc.Etiket;
+                    SizeF boyut = g.MeasureString(metin, yazi);
+                    float y = Math.Max(0, r.Y - boyut.Height - 2);
+
+                    using (var zemin = new SolidBrush(renk))
+                        g.FillRectangle(zemin, r.X, y, boyut.Width, boyut.Height);
+                    g.DrawString(metin, yazi, Brushes.Black, r.X, y);
+                }
+            }
+        }
+
+        /// <summary>Sağdaki "Tanıma Sonucu" panelini günceller.</summary>
+        private void SonucuGoster(RecognitionResult sonuc)
+        {
+            if (sonuc == null)
+            {
+                lblEtiket.Text = _tanima != null && _tanima.EgitildiMi ? "—" : "(model eğitilmedi)";
+                lblEtiket.ForeColor = Color.DimGray;
+                prgGuven.Value = 0;
+                lblGuven.Text = "-";
+                return;
+            }
+
+            lblEtiket.Text = sonuc.Etiket;
+            lblEtiket.ForeColor = sonuc.TanindiMi ? Color.SeaGreen : Color.Firebrick;
+            prgGuven.Value = sonuc.GuvenYuzde;
+            lblGuven.Text = $"%{sonuc.GuvenYuzde}  (mesafe {sonuc.Mesafe:F0})";
+        }
+
+        private void GoruntuGoster(Bitmap resim)
         {
             Image eski = picGoruntu.Image;
-            picGoruntu.Image = BitmapConverter.ToBitmap(renkli);
+            picGoruntu.Image = resim;
             eski?.Dispose();
         }
 
@@ -263,6 +385,7 @@ namespace FaceRecognition
             btnKameraDurdur.Enabled = kameraAcik;
             btnOrnekEkle.Enabled = _ornekler != null && _sonYuzler.Length > 0 && txtEtiket.Text.Trim().Length > 0;
             btnEtiketSil.Enabled = lstEtiketler.SelectedItem != null;
+            btnEgit.Enabled = _tanima != null && lstEtiketler.Items.Count >= FaceRecognizerService.EnAzEtiket;
         }
 
         private void DurumGoster(string mesaj, Color renk)
@@ -276,6 +399,7 @@ namespace FaceRecognition
             tmrKamera.Stop();
             _kamera.Dispose();
             _algilayici?.Dispose();
+            _tanima?.Dispose();
             _sonGri?.Dispose();
             picGoruntu.Image?.Dispose();
         }
